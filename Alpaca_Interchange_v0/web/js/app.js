@@ -1,0 +1,128 @@
+// Entry point. Wires the views together and ensures a persona exists.
+
+import { api } from './api.js';
+import { state, showView, toast, banner } from './state.js';
+import { loadLibrary, importCard, rescan } from './library.js';
+import { openCharacter, wireCharacterView } from './character.js';
+import { openEditor, wireEditor } from './editor.js';
+import { sendMessage } from './chat.js';
+import { loadSettings, saveSettings } from './settings.js';
+
+async function ensurePersona() {
+  const { personas } = await api.personas();
+  if (personas.length) {
+    state.persona = personas.find((p) => p.is_default) || personas[0];
+    return;
+  }
+  state.persona = await api.createPersona({ name: 'You', description: '' });
+}
+
+async function goBack() {
+  // Chat, greeting and editor all belong to a character, so back goes to that
+  // character's page. From the character page, back goes to the library.
+  const target = state.view;
+  if (target === 'character' || !state.character) {
+    showView('library');
+    await loadLibrary(document.getElementById('search').value);
+    return;
+  }
+  await openCharacter(state.character.id);
+}
+
+function wireTopBar() {
+  document.getElementById('back-btn').addEventListener('click', goBack);
+
+  const drawer = document.getElementById('drawer');
+  document.getElementById('settings-btn').addEventListener('click', async () => {
+    await loadSettings();
+    drawer.classList.remove('hidden');
+  });
+  document.getElementById('drawer-close').addEventListener('click', () => {
+    drawer.classList.add('hidden');
+  });
+  document.getElementById('save-settings').addEventListener('click', saveSettings);
+}
+
+function wireLibrary() {
+  let searchTimer = null;
+  document.getElementById('search').addEventListener('input', (event) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadLibrary(event.target.value), 180);
+  });
+
+  document.getElementById('new-btn').addEventListener('click', () => openEditor(null));
+
+  document.getElementById('import-file').addEventListener('change', (event) => {
+    const file = event.target.files[0];
+    if (file) importCard(file);
+    event.target.value = '';
+  });
+
+  document.getElementById('rescan-btn').addEventListener('click', rescan);
+}
+
+function wireComposer() {
+  const input = document.getElementById('input');
+
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
+  });
+
+  input.addEventListener('keydown', (event) => {
+    // Enter sends, Shift+Enter breaks the line.
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      submit();
+    }
+  });
+
+  document.getElementById('composer').addEventListener('submit', (event) => {
+    event.preventDefault();
+    submit();
+  });
+
+  function submit() {
+    const text = input.value.trim();
+    if (text) sendMessage(text);
+  }
+}
+
+export async function checkModel() {
+  state.settings = await api.getSettings();
+  if (state.settings.model) {
+    banner(null);
+    return true;
+  }
+  banner(
+    'No model selected, so replies cannot be generated. ' +
+    'Is Ollama running?',
+    'Open settings',
+    async () => {
+      await loadSettings();
+      document.getElementById('drawer').classList.remove('hidden');
+    }
+  );
+  return false;
+}
+
+async function start() {
+  wireTopBar();
+  wireLibrary();
+  wireComposer();
+  wireCharacterView();
+  wireEditor();
+
+  try {
+    state.settings = await api.getSettings();
+    await ensurePersona();
+    await loadLibrary();
+    showView('library');
+
+    await checkModel();
+  } catch (err) {
+    toast(`Startup failed: ${err.message}`);
+  }
+}
+
+start();
