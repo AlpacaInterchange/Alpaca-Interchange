@@ -41,29 +41,107 @@ def calibrate(estimated: int, actual: int, factor: float) -> float:
     return round(min(max(blended, 0.5), 2.0), 4)
 
 
+def _speaker_patterns(char: str, user: str) -> list[tuple[re.Pattern, str]]:
+    """Every way a card might label who is speaking.
+
+    Cards in the wild are loose about this. The same file may write
+    "{{user}} Hi", "Emily : text", "{{Emily}}: text" or "You - text". A parser
+    that insists on one exact form silently discards the whole block, which
+    costs the model its only demonstration of how the character actually
+    writes.
+    """
+    patterns: list[tuple[re.Pattern, str]] = []
+
+    def add(label: str, role: str) -> None:
+        if not label:
+            return
+        escaped = re.escape(label.strip())
+        # Speaker, then an optional separator, then the line. The separator may
+        # be a colon (with or without a space before it), a dash, or nothing
+        # at all beyond the space.
+        patterns.append((
+            re.compile(rf"^\s*{escaped}\s*(?::|-|–|—)?\s+(.*)$", re.IGNORECASE),
+            role,
+        ))
+        patterns.append((
+            re.compile(rf"^\s*{escaped}\s*(?::|-|–|—)\s*(.*)$", re.IGNORECASE),
+            role,
+        ))
+
+    for label in (f"{{{{{char}}}}}", "{{char}}", char):
+        add(label, "assistant")
+    for label in (f"{{{{{user}}}}}", "{{user}}", user, "You"):
+        add(label, "user")
+    return patterns
+
+
 def parse_example_dialogs(text: str, char: str, user: str) -> list[dict]:
-    """Turn a card's example dialogs into alternating chat turns."""
+    """Turn a card's example dialogs into alternating chat turns.
+
+    Called with the raw field, before macro substitution, so that {{user}} and
+    {{char}} are still recognisable as speaker labels.
+    """
     if not text.strip():
         return []
 
+    patterns = _speaker_patterns(char, user)
     messages: list[dict] = []
+
     for block in re.split(r"<START>", text, flags=re.IGNORECASE):
         for line in block.split("\n"):
-            line = line.strip()
-            if not line:
+            stripped = line.strip()
+            if not stripped:
                 continue
-            lowered = line.lower()
-            if lowered.startswith(f"{char.lower()}:"):
-                messages.append(
-                    {"role": "assistant", "content": line[len(char) + 1 :].strip()}
-                )
-            elif lowered.startswith(f"{user.lower()}:"):
-                messages.append(
-                    {"role": "user", "content": line[len(user) + 1 :].strip()}
-                )
-            elif messages:
-                messages[-1]["content"] += "\n" + line
-    return [m for m in messages if m["content"]]
+
+            matched = False
+            for pattern, role in patterns:
+                found = pattern.match(stripped)
+                if found:
+                    content = found.group(1).strip()
+                    if content:
+                        messages.append({"role": role, "content": content})
+                        matched = True
+                    break
+            if matched:
+                continue
+
+            # No speaker on this line. It continues the current turn, or - if
+            # nothing has started yet - it is scene-setting written in the
+            # character's own voice.
+            if messages:
+                messages[-1]["content"] += "\n" + stripped
+            else:
+                messages.append({"role": "assistant", "content": stripped})
+
+    return [m for m in messages if m["content"].strip()]
+
+
+def example_messages(character: dict, char_name: str, user_name: str,
+                     persona_text: str) -> list[dict]:
+    """Example dialogs, parsed and macro-expanded, ready for the prompt.
+
+    If a card's examples cannot be split into turns at all, the whole block is
+    passed through as a single sample rather than dropped. Losing a thousand
+    tokens of the author's own demonstration - quietly - is much worse than
+    including it in an imperfect shape.
+    """
+    raw = character.get("example_dialogs") or ""
+    if not raw.strip():
+        return []
+
+    turns = parse_example_dialogs(raw, char_name, user_name)
+    if not turns:
+        turns = [{"role": "assistant", "content": raw.strip()}]
+
+    return [
+        {
+            "role": turn["role"],
+            "content": cards.apply_macros(
+                turn["content"], char_name, user_name, persona_text
+            ),
+        }
+        for turn in turns
+    ]
 
 
 def active_path(conn, chat_id: int, leaf_id: int | None) -> list[dict]:
@@ -150,6 +228,7 @@ def build(chat: dict, character: dict, persona: dict | None, history: list[dict]
 
     char_name = character.get("chat_name") or character["name"]
     user_name = ((persona or {}).get("name") or "").strip() or "user"
+    persona_text = persona_block(persona)
 
     system_text = build_system_block(character, persona, cfg)
     if chat.get("pinned_note"):
@@ -163,13 +242,7 @@ def build(chat: dict, character: dict, persona: dict | None, history: list[dict]
 
     fixed_tokens = estimate(system_text, factor)
 
-    examples = parse_example_dialogs(
-        cards.apply_macros(
-            character.get("example_dialogs") or "", char_name, user_name, ""
-        ),
-        char_name,
-        user_name,
-    )
+    examples = example_messages(character, char_name, user_name, persona_text)
     example_tokens = sum(estimate(m["content"], factor) for m in examples)
 
     turns = [
