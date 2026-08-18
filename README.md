@@ -1,8 +1,6 @@
 # Alpaca-Interchange
 Alpaca Interchange is a minimal, local, free chat application for Windows OS that provides a character card structure for interactive local chat purposes. Ollama and appropriate text models are required to be installed. (ollama, llm, character-cards, local-ai, self-hosted)
 
-# Alpaca Interchange
-
 A local character-chat application for [Ollama](https://ollama.com). Clean
 card-gallery interface, standard character card support, and everything —
 interface, cards, conversations — running on your own machine.
@@ -56,16 +54,39 @@ python -m venv .venv
 - **Watched folders** — cards are indexed where they lie and never copied,
   moved, rewritten or deleted
 - **Card editor** — every field, with live token counts and image upload
+- **Persona cards** — your side of the conversation, on a Persona tab beside
+  Characters. Name, Age, Gender, Description; the name replaces `{{user}}`
 - **Per-character chat history** — with start date, message count, size, and
   delete-with-confirmation
-- **Branching conversations** — regenerate for alternatives, edit without
-  destroying the original
+- **Branching conversations** — arrows step through regenerated versions, and
+  editing forks rather than overwrites
+- **Inline editing** — messages are edited in place, with every line visible
 - **Context management** — a live meter, and infrequent bulk trimming that
   keeps the prompt cache warm instead of discarding it every turn
 - **Consistent prose style** — italic narration, plain dialogue, enforced on
   import, on replies, and optionally on your own messages
 - **Reasoning models handled** — thinking is disabled at the request, so the
   reply budget is spent on the reply
+
+## Personas
+
+The main window has two folder tabs: **Characters** and **Persona**. A persona
+is optional — without one, characters call you "user" and nothing breaks.
+
+Persona cards look like character cards with a blue edge, and carry four
+fields: Name, Age, Gender, Description. Only what you fill in reaches the
+model. The Name replaces `{{user}}` and `{user}` anywhere a card uses them.
+
+One persona is active at a time; press **Use** to switch, and the choice is
+remembered. Each character's page states which name that character will call
+you.
+
+Personas live in the `Persona Card` folder, created at install beside
+`Character Card` — one small `.json` each, optionally with a `.png` of the
+same name. **That folder is authoritative**: saving in the app writes the
+file, and Rescan reads every file back over the database, so a persona edited
+in a text editor wins. Deleting one moves its files to `Persona Card/_removed`
+rather than erasing them.
 
 ## Adding cards
 
@@ -106,6 +127,7 @@ and you can list as many as you like.
 | `port` | Interface port. Default `8787`. |
 | `ollama_url` | Where Ollama is listening. |
 | `card_folders` | Folders scanned for cards. |
+| `persona_folder` | Where personas are stored. Authoritative on rescan. |
 | `icon_crop` | Region of the logo used for the icon: `[left, top, size]` as fractions. |
 
 Everything else — model, context size, sampling, system prompt, format
@@ -130,6 +152,7 @@ app/                  backend
   main.py             routes
 web/                  frontend, no build step - edit and refresh
 Character Card/       your cards
+Persona Card/         your personas
 cards/                cards added via Import
 avatars/              cached thumbnails
 data/alpaca.db        chats, settings, library index
@@ -162,6 +185,15 @@ launcher first to route around it. If it still fails, install Python from
 python.org with **Add python.exe to PATH** ticked, or switch off the aliases
 under Settings → Apps → Advanced app settings → App execution aliases.
 
+**"Only one usage of each socket address is normally permitted"** — an earlier
+copy is still running and holding port 8787. Close any other Alpaca
+Interchange console window and launch again. The launcher detects this: if the
+application is already running it opens that window rather than starting a
+second one, and if a different program holds the port it moves to the next
+free one and tells you. A browser tab showing an old interface, missing cards,
+or the wrong icon is the same problem from the other end — that tab is
+connected to the older copy.
+
 **A banner says no model is selected** — Ollama is probably not running. Start
 it, pull a model with `ollama pull`, then reopen Settings.
 
@@ -175,7 +207,20 @@ NVIDIA Control Panel → Manage 3D Settings → **CUDA - Sysmem Fallback Policy*
 budget thinking. Thinking is disabled automatically, but if a model ignores
 that, raise **Max new tokens** in Settings or choose a non-reasoning model.
 
+## Version history
+
+**v0.1** — persona cards with a Characters/Persona tab, stored as files in a
+`Persona Card` folder created at install; a launcher that handles a busy port
+and opens the browser only once the server answers; message bubbles sized
+from the column rather than a percentage of themselves, which removes the
+stray horizontal scrollbar; slim themed scrollbars; version arrows for
+stepping through regenerated replies; in-place message editing; editing your
+own last message now continues the conversation instead of leaving it without
+a reply; short messages no longer wrap; settings close on save or on clicking
+back into the window.
+
+**v0** — first release.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
