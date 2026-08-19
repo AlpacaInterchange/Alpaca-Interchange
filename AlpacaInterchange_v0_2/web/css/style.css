@@ -1,0 +1,592 @@
+/* Alpaca Interchange - mobile-first dark theme.
+   Narration renders italic and dimmed, dialogue at full weight, which is the
+   fourth enforcement layer for house style. */
+
+:root {
+  --bg: #16161a;
+  --panel: #1e1e24;
+  --panel-2: #26262e;
+  --line: #33333d;
+  --text: #e8e8ee;
+  --dim: #9a9aa8;
+  --accent: #c98a5e;
+  --accent-soft: #3a2a20;
+  --user: #2a3340;
+  --radius: 14px;
+  --topbar: 56px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Slim, themed scrollbars. The default chrome-grey bars are the loudest thing
+   on an otherwise dark window. */
+* { scrollbar-width: thin; scrollbar-color: #3c3c48 transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #3c3c48;
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: #4e4e5c; background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+body { display: flex; flex-direction: column; overflow: hidden; }
+
+.hidden { display: none !important; }
+
+/* ------------------------------------------------------------- top bar */
+
+#topbar {
+  height: var(--topbar);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+#top-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#top-avatar, .brand-mark {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+.brand-mark { background: var(--panel-2); }
+
+.icon-btn {
+  background: none;
+  border: 0;
+  color: var(--dim);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.icon-btn:hover { color: var(--text); background: var(--panel-2); }
+
+.meter { display: flex; flex-direction: column; gap: 3px; min-width: 96px; }
+#meter-text { font-size: 11px; color: var(--dim); text-align: right; }
+.meter-bar { height: 3px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
+#meter-fill { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+#meter-fill.hot { background: #d4694f; }
+
+/* ------------------------------------------------------------- views */
+
+.view { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; padding: 16px; }
+#view-chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+
+.library-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+#search {
+  flex: 1 1 200px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.btn {
+  background: var(--accent);
+  color: #1a1208;
+  border: 0;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-block;
+}
+.btn.ghost { background: var(--panel-2); color: var(--text); }
+.btn.wide { width: 100%; margin-top: 20px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform .12s, border-color .12s;
+}
+.card:hover { transform: translateY(-2px); border-color: var(--accent); }
+.card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; background: var(--panel-2); }
+.card-body { padding: 9px 10px 11px; }
+/* Title leads, character name follows in a lighter weight. */
+.card-title { font-weight: 700; font-size: 14px; line-height: 1.25; }
+.card-name { font-size: 12px; color: var(--dim); margin: 2px 0 3px; }
+.card-bio {
+  font-size: 12px; color: var(--dim);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tags { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 4px; }
+.tag {
+  font-size: 10px; padding: 2px 7px; border-radius: 20px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.tag.warn { background: #3a2220; color: #e08a76; }
+
+.empty, .hint { color: var(--dim); text-align: center; padding: 40px 20px; }
+code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+
+/* ------------------------------------------------------------- chat */
+
+.messages {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  /* Nothing in a transcript should ever scroll sideways. */
+  overflow-x: hidden;
+  padding: 16px 14px 8px;
+}
+
+.msg {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+  align-items: flex-start;
+  max-width: 100%;
+}
+.msg.user { flex-direction: row-reverse; }
+
+.msg img.avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  object-fit: cover; flex: 0 0 auto; background: var(--panel-2);
+}
+.msg .fallback {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--panel-2); color: var(--dim);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 600; flex: 0 0 auto;
+}
+
+.msg .col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 74%;
+}
+.msg.user .col { align-items: flex-end; }
+
+.bubble {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 11px 14px;
+  /* fit-content is what keeps a short message on one line: the bubble takes
+     its content's width, capped by the column. */
+  width: fit-content;
+  max-width: 100%;
+  white-space: pre-wrap;
+  /* break-word, not anywhere: "anywhere" would let the browser shrink this to
+     one character per line when the flex row measures min-content. */
+  overflow-wrap: break-word;
+}
+.msg.user .bubble { background: var(--user); }
+
+/* Click an avatar in the chat to enlarge it. It grows in the flow rather than
+   overlaying, so nothing is ever covered. */
+.msg img.avatar, .msg .fallback { cursor: zoom-in; transition: width .15s, height .15s; }
+.msg img.avatar.zoom {
+  width: 136px; height: 136px; border-radius: 12px; cursor: zoom-out;
+}
+
+/* House style: narration italic and dimmed, dialogue plain. */
+.bubble em { font-style: italic; color: var(--dim); }
+.bubble strong { color: var(--text); }
+
+.msg-tools {
+  display: flex; gap: 6px; margin-top: 6px;
+  opacity: 0; transition: opacity .12s;
+}
+.msg:hover .msg-tools { opacity: 1; }
+.msg-tools button {
+  background: none; border: 0; color: var(--dim);
+  font-size: 12px; cursor: pointer; padding: 2px 6px; border-radius: 6px;
+}
+.msg-tools button:hover { color: var(--accent); background: var(--panel-2); }
+.swipe-count { font-size: 12px; color: var(--dim); align-self: center; }
+
+.divider {
+  text-align: center; font-size: 11px; color: var(--dim);
+  margin: 20px 0; opacity: .65; font-style: italic;
+}
+.divider::before, .divider::after {
+  content: ""; display: inline-block; width: 40px;
+  border-top: 1px solid var(--line); vertical-align: middle; margin: 0 8px;
+}
+.msg.evicted { opacity: .45; }
+
+#composer {
+  flex: 0 0 auto;
+  display: flex; gap: 8px; padding: 10px 12px 14px;
+  border-top: 1px solid var(--line); background: var(--panel);
+}
+#input {
+  flex: 1; resize: none; max-height: 180px;
+  background: var(--panel-2); border: 1px solid var(--line);
+  color: var(--text); border-radius: 12px; padding: 10px 13px;
+  font: inherit; line-height: 1.5;
+}
+#input:focus { outline: none; border-color: var(--accent); }
+
+.greeting-option {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 13px 16px;
+  margin: 0 auto 12px; max-width: 620px; cursor: pointer;
+  white-space: pre-wrap;
+}
+.greeting-option:hover { border-color: var(--accent); }
+.greeting-option em { font-style: italic; color: var(--dim); }
+
+/* ------------------------------------------------------------- drawer */
+
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: min(400px, 92vw);
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  padding: 16px 18px 40px;
+  overflow-y: auto;
+  z-index: 50;
+  box-shadow: -12px 0 40px rgba(0,0,0,.45);
+}
+.drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.drawer h2 { font-size: 17px; margin: 4px 0 14px; }
+.drawer h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+             color: var(--dim); margin: 24px 0 8px; }
+.drawer h3.warn { color: #d4694f; }
+
+.field { display: block; margin-bottom: 14px; }
+.field > span { display: flex; justify-content: space-between; font-size: 13px;
+                color: var(--dim); margin-bottom: 5px; }
+.field b { color: var(--accent); font-weight: 600; }
+.field input[type=range] { width: 100%; accent-color: var(--accent); }
+
+select, .drawer textarea {
+  width: 100%; background: var(--panel-2); border: 1px solid var(--line);
+  color: var(--text); border-radius: 10px; padding: 9px 11px;
+  font: inherit; font-size: 13px;
+}
+.drawer textarea { resize: vertical; line-height: 1.5; }
+
+.check { display: flex; align-items: center; gap: 9px; font-size: 14px;
+         margin-bottom: 9px; cursor: pointer; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+.note { font-size: 12px; color: var(--dim); margin: 0 0 10px; }
+
+.toast {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+  background: var(--panel-2); border: 1px solid var(--line);
+  padding: 10px 18px; border-radius: 10px; font-size: 13px; z-index: 100;
+}
+
+@media (min-width: 720px) {
+  .view { padding: 22px 28px; }
+  .messages { padding: 22px 28px 10px; }
+  /* Narrower columns on a wide screen, applied to the column rather than the
+     bubble so the constraint stays resolvable. */
+  .msg .col { max-width: 62%; }
+}
+
+/* ------------------------------------------- character detail and editor */
+
+.detail { max-width: 780px; margin: 0 auto; }
+.detail h3 {
+  font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--dim); margin: 28px 0 10px;
+  border-bottom: 1px solid var(--line); padding-bottom: 6px;
+}
+
+.detail-head { display: flex; gap: 20px; flex-wrap: wrap; }
+.detail-image {
+  width: 200px; aspect-ratio: 2/3; object-fit: cover;
+  border-radius: var(--radius); background: var(--panel-2); flex: 0 0 auto;
+}
+.detail-meta { flex: 1 1 260px; min-width: 0; }
+.detail-meta h2 { margin: 0 0 2px; font-size: 23px; font-weight: 700; }
+.detail-subname { font-size: 15px; color: var(--dim); margin-bottom: 4px; }
+.detail-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+.def-field { margin-bottom: 18px; }
+.def-label {
+  font-size: 12px; color: var(--accent); font-weight: 600;
+  letter-spacing: .03em; margin-bottom: 5px;
+}
+.def-value {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 11px 14px;
+  white-space: pre-wrap; overflow-wrap: break-word; font-size: 14px;
+}
+.def-value.empty-value { color: var(--dim); font-style: italic; }
+.def-value em { font-style: italic; color: var(--dim); }
+
+.chat-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 11px 14px; margin-bottom: 8px;
+  cursor: pointer;
+}
+.chat-row:hover { border-color: var(--accent); }
+.chat-row-main { flex: 1; min-width: 0; }
+.chat-row-title { font-size: 14px; font-weight: 600; }
+.chat-row-meta { font-size: 12px; color: var(--dim); margin-top: 2px; }
+.trash {
+  background: none; border: 0; color: var(--dim); cursor: pointer;
+  font-size: 16px; padding: 6px 8px; border-radius: 8px; flex: 0 0 auto;
+}
+.trash:hover { color: #e08a76; background: var(--panel-2); }
+
+#editor .field > span i { font-style: normal; color: var(--dim); font-weight: 400; }
+#editor input[type=text], #editor textarea {
+  width: 100%; background: var(--panel-2); border: 1px solid var(--line);
+  color: var(--text); border-radius: 10px; padding: 9px 11px;
+  font: inherit; font-size: 14px; resize: vertical;
+}
+#editor input:focus, #editor textarea:focus {
+  outline: none; border-color: var(--accent);
+}
+.ed-preview {
+  width: 160px; aspect-ratio: 2/3; object-fit: cover;
+  border-radius: 10px; margin-bottom: 16px; background: var(--panel-2);
+}
+
+.btn.danger { background: #b4553f; color: #fff; }
+
+.modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,.6);
+  display: flex; align-items: center; justify-content: center; z-index: 80;
+}
+.modal-box {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 22px 24px; max-width: 400px;
+}
+.modal-box p { margin: 0 0 4px; }
+
+/* A standing problem the user must act on - never a toast, which vanishes
+   before it is read and leaves the app looking broken instead of unconfigured. */
+.banner {
+  flex: 0 0 auto;
+  background: #4a2a1e;
+  border-bottom: 1px solid #6d3f2c;
+  color: #f0c9b4;
+  padding: 10px 16px;
+  font-size: 13px;
+  display: flex; align-items: center; gap: 10px;
+}
+.banner button {
+  background: #c98a5e; color: #1a1208; border: 0;
+  padding: 5px 12px; border-radius: 8px; font-weight: 600;
+  font-size: 12px; cursor: pointer; flex: 0 0 auto;
+}
+
+
+/* ------------------------------------------------- folder tabs */
+
+.folder { max-width: 1100px; margin: 0 auto; }
+
+.folder-tabs { display: flex; gap: 4px; padding-left: 6px; }
+
+.folder-tab {
+  background: var(--panel-2);
+  color: var(--dim);
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  padding: 9px 22px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+  top: 1px;
+}
+.folder-tab:hover { color: var(--text); }
+.folder-tab.active {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--line);
+  /* Sit over the body's top border so the tab and folder read as one shape. */
+  border-bottom: 1px solid var(--panel);
+  z-index: 2;
+}
+
+.folder-body {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0 12px 12px 12px;
+  padding: 16px;
+  min-height: 260px;
+}
+.folder-body .library-tools { margin-bottom: 14px; }
+
+/* ------------------------------------------------- persona cards */
+
+/* Same shape as a character card, blue-edged so the two are never confused. */
+.card.persona { border-color: #3f5f86; }
+.card.persona:hover { border-color: #6ea3dd; }
+.card.persona .card-title { color: #a9cdf5; }
+
+.card.persona .placeholder {
+  width: 100%; aspect-ratio: 2/3;
+  background: linear-gradient(160deg, #22303f, #1b2430);
+  display: flex; align-items: center; justify-content: center;
+  color: #6ea3dd; font-size: 42px; font-weight: 700;
+}
+
+.persona-active {
+  display: inline-block; font-size: 10px; padding: 2px 8px;
+  border-radius: 20px; background: #1d3554; color: #8fc0f2;
+  margin-top: 6px;
+}
+.persona-facts { font-size: 12px; color: var(--dim); margin-top: 2px; }
+
+/* ------------------------------------------------- version arrows */
+
+/* Step through versions of a reply, and roll a new one from the end of the
+   list. Appears on hover, like the Edit control beside it. */
+.versions { display: flex; align-items: center; gap: 2px; }
+.versions button {
+  background: none; border: 0; color: var(--dim);
+  font-size: 15px; line-height: 1; cursor: pointer;
+  padding: 2px 7px; border-radius: 6px;
+}
+.versions button:hover:not(:disabled) { color: var(--accent); background: var(--panel-2); }
+.versions button:disabled { opacity: .3; cursor: default; }
+.versions .count {
+  font-size: 12px; color: var(--dim); min-width: 34px; text-align: center;
+}
+
+/* ------------------------------------------------- inline editing */
+
+/* Editing happens in the message itself, so every line stays visible. */
+.edit-box {
+  width: 100%;
+  min-width: min(320px, 100%);
+  max-width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 11px 14px;
+  font: inherit;
+  line-height: 1.55;
+  resize: vertical;
+}
+.edit-box:focus { outline: none; }
+.edit-actions { display: flex; gap: 6px; margin-top: 6px; }
+.edit-actions button {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  font-size: 12px; padding: 4px 12px; border-radius: 8px; cursor: pointer;
+}
+.edit-actions button.primary { background: var(--accent); color: #1a1208; border: 0; }
+.msg.user .col:has(.edit-box) { max-width: 92%; }
+.msg .col:has(.edit-box) { max-width: 92%; }
+
+/* Continue: carry a reply on from where it stopped. */
+.msg-tools button.extend {
+  font-size: 15px;
+  line-height: 1;
+  padding: 3px 9px;
+  letter-spacing: -1px;
+}
+
+
+/* ------------------------------------------- dual-grip range */
+
+/* No browser has a two-handled range input, so this is two ranges sharing one
+   track: the inputs are transparent and ignore the pointer, while their thumbs
+   accept it. The visible bar and fill are drawn underneath. */
+.range-field { margin-bottom: 20px; }
+.range-label {
+  display: flex; justify-content: space-between;
+  font-size: 13px; color: var(--dim); margin-bottom: 2px;
+}
+.range-label b { color: var(--accent); font-weight: 600; }
+
+.dual { position: relative; height: 30px; }
+.dual-track {
+  position: absolute; top: 13px; left: 0; right: 0; height: 4px;
+  background: var(--panel-2); border-radius: 2px;
+}
+.dual-fill {
+  position: absolute; height: 100%; background: var(--accent); border-radius: 2px;
+}
+.dual input[type=range] {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 30px; margin: 0;
+  background: none; pointer-events: none;
+  -webkit-appearance: none; appearance: none;
+}
+.dual input[type=range]:focus { outline: none; }
+.dual input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; pointer-events: auto;
+  width: 15px; height: 15px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--panel); cursor: grab;
+}
+.dual input[type=range]::-moz-range-thumb {
+  pointer-events: auto;
+  width: 15px; height: 15px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--panel); cursor: grab;
+}
+.dual input[type=range]::-moz-range-track { background: none; }
+
+.range-hint { display: block; font-size: 11px; color: #d0a07f; min-height: 14px; }
+
+/* Ollama connection indicator. Three states rather than two: Ollama being
+   absent and Ollama being present with nothing selected are different
+   problems with different fixes, and both reading as "broken" would hide
+   that. */
+.dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  flex: 0 0 auto;
+  margin: 0 2px 0 6px;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+.dot[data-state="green"] { background: #3fb950; box-shadow: 0 0 6px #3fb95088; }
+.dot[data-state="amber"] { background: #d29922; box-shadow: 0 0 6px #d2992288; }
+.dot[data-state="red"]   { background: #f85149; box-shadow: 0 0 6px #f8514988; }
+.dot:hover { filter: brightness(1.25); }
