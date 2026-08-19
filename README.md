@@ -1,5 +1,6 @@
 # Alpaca-Interchange
 Alpaca Interchange is a minimal, local, free chat application for Windows OS that provides a character card structure for interactive local chat purposes. Ollama and appropriate text models are required to be installed. (ollama, llm, character-cards, local-ai, self-hosted)
+# Alpaca Interchange
 
 A local character-chat application for [Ollama](https://ollama.com). Clean
 card-gallery interface, standard character card support, and everything —
@@ -54,13 +55,20 @@ python -m venv .venv
 - **Watched folders** — cards are indexed where they lie and never copied,
   moved, rewritten or deleted
 - **Card editor** — every field, with live token counts and image upload
+- **Independent length ranges** — two dual-grip sliders, one for character
+  speech and one for narration, so a reply can be mostly narration, mostly
+  speech, or balanced as the scene demands
 - **Persona cards** — your side of the conversation, on a Persona tab beside
   Characters. Name, Age, Gender, Description; the name replaces `{{user}}`
 - **Per-character chat history** — with start date, message count, size, and
   delete-with-confirmation
-- **Branching conversations** — arrows step through regenerated versions, and
-  editing forks rather than overwrites
+- **Branching conversations** — arrows step through versions and roll a new
+  one from the end of the list, and editing forks rather than overwrites
 - **Inline editing** — messages are edited in place, with every line visible
+- **Continue** — a `»` control carries a reply on from where it stopped,
+  keeping the shorter original as a version
+- **Voice that survives long chats** — when context fills, example dialogs are
+  replaced by a distilled style note rather than dropped entirely
 - **Context management** — a live meter, and infrequent bulk trimming that
   keeps the prompt cache warm instead of discarding it every turn
 - **Consistent prose style** — italic narration, plain dialogue, enforced on
@@ -127,6 +135,7 @@ and you can list as many as you like.
 | `port` | Interface port. Default `8787`. |
 | `ollama_url` | Where Ollama is listening. |
 | `card_folders` | Folders scanned for cards. |
+| `persona_folder` | Where personas are stored. Authoritative on rescan. |
 | `persona_folder` | Where personas are stored. Authoritative on rescan. |
 | `icon_crop` | Region of the logo used for the icon: `[left, top, size]` as fractions. |
 
@@ -207,7 +216,82 @@ NVIDIA Control Panel → Manage 3D Settings → **CUDA - Sysmem Fallback Policy*
 budget thinking. Thinking is disabled automatically, but if a model ignores
 that, raise **Max new tokens** in Settings or choose a non-reasoning model.
 
+## Reply length
+
+Two sliders in Settings, each with a low and a high grip: **character speech**
+and **narration**. They are independent — a reply can be mostly narration,
+mostly speech, or balanced, depending on the scene.
+
+Treat each range as the span the character moves *within*, not a limit on
+every reply: the low end is a quiet beat, the high end a significant one. The
+bars are logarithmic, so everyday settings sit mid-travel while 2,000 words
+stays reachable, and the two grips can never come within 30 words of each
+other — a collapsed range is a fixed target, and a fixed target produces
+padding.
+
+The reply token ceiling is derived from the two maximums and shown beneath the
+bars; there is no separate token setting to keep in step.
+
+The line the sliders produce is injected at send time and is deliberately not
+part of the editable prompt, so there's no syntax to break by accident. Its
+exact wording is displayed under the bars. *When* to be long or brief is
+ordinary text in the system prompt and can be rewritten freely.
+
 ## Version history
+
+**v0.2** — reply length replaced by two independent dual-grip ranges for
+speech and narration, with a logarithmic scale, an enforced 30-word minimum
+separation and a derived token ceiling; the length line injected at send time
+rather than kept in the editable prompt; a rewritten default system prompt
+covering plot progression and independent dynamic length; example dialogs
+presented as a labelled style reference instead of fake conversation turns; a
+distilled style digest that replaces examples when context fills so voice
+survives long chats; per-reply speech and narration word counts recorded.
+
+Later fixes in the same release: the active persona now applies to every
+conversation, including those started before it existed, instead of being
+frozen into a chat at the moment it was created — a chat that began without
+one was previously left permanently anonymous, so the character was never
+told who it was talking to; the persona is also stated as authoritative in
+the prompt, overruling a card's own idea of who the reader is. Whether a
+message is still in the character's memory is worked out for the branch on
+screen rather than read from a flag left by the last generation, so stepping
+back to an earlier version no longer shows it faded. `repeat_last_n` is set
+to 384: Ollama's default of 64 tokens is shorter than a paragraph, which let
+a model reproduce its own previous message word for word without the
+repetition penalty ever seeing it. A re-roll widens the sampler by a fixed
+step above the saved values, reverting on the next ordinary message. The
+separate Regenerate button is gone — the forward arrow already did the same
+thing from the end of the version list.
+
+The length instruction moved out of the system block and is now sent last,
+after the newest message. In the system block it sat ahead of the entire
+character card, thousands of tokens from where the reply begins, and it was
+part of the cached prefix — so it carried the least weight of anything in the
+prompt *and* every slider adjustment invalidated the cache and forced a full
+reprocess. Sent last it costs only its own length in prefill, applies to the
+next reply immediately, and cannot drift backwards as the conversation grows.
+It now states lengths in sentences as well as words, because nothing counts
+words while it writes, and states explicitly that the character's reply length
+does not follow the user's — measurement across a real chat showed narration
+holding its range while speech collapsed to a third of its floor by mirroring
+the user's own short messages.
+
+Closing the browser tab now shuts the application down, within about five
+seconds, after checkpointing the write-ahead log. The page holds one
+`EventSource` open for its lifetime rather than sending a heartbeat —
+browsers throttle timers in a background tab to roughly once a minute, so a
+timed ping would be indistinguishable from a closed tab every time the window
+was minimised, whereas a held connection is not throttled and drops the
+instant the tab goes. A refresh reconnects inside the grace period, two tabs
+are two connections, a generation in flight always finishes and is saved
+first, and nothing shuts down before a browser has ever connected. The same
+connection carries the Ollama status, so the new green/amber/red dot in the
+top bar costs no extra requests and Ollama is probed at most every fifteen
+seconds. The console window hides itself once the server is listening, the
+page has connected and Ollama has answered — any failure short of that leaves
+it visible with the reason in it — and there is a switch for it under Window
+in Settings.
 
 **v0.1** — persona cards with a Characters/Persona tab, stored as files in a
 `Persona Card` folder created at install; a launcher that handles a busy port
@@ -218,6 +302,14 @@ stepping through regenerated replies; in-place message editing; editing your
 own last message now continues the conversation instead of leaving it without
 a reply; short messages no longer wrap; settings close on save or on clicking
 back into the window.
+
+**v0.1.1** — example dialogs are parsed tolerantly. Cards label speakers in
+many ways (`{{user}} text`, `Name : text`, `{{Name}}: text`, dashes, no colon
+at all); the earlier parser accepted only `Name:` and silently discarded the
+whole block when a card used anything else. Examples are the strongest
+influence a card has on reply length and voice, so losing them made replies
+noticeably shorter and flatter. If a card still cannot be split into turns,
+the block is now passed through whole rather than dropped.
 
 **v0** — first release.
 
