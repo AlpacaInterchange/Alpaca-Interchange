@@ -239,6 +239,54 @@ ordinary text in the system prompt and can be rewritten freely.
 
 ## Version history
 
+**v0.3.3** — opening messages are editable on tabs in the character editor:
+First, then Alt 1, Alt 2 and so on, with + to add and x to delete after
+confirming. This also closes a data-loss bug — the editor never sent
+`alternate_greetings`, and the backend defaulted the field to empty, so
+editing a card with alternate openings silently destroyed them. Avatar size in
+the transcript is now a remembered, chat-wide toggle rather than per-image
+state that was discarded on every redraw.
+
+**v0.3.2** — a character's page has Delete, with confirmation. It hides the
+record, hides that character's chats, and moves the card's files into a
+`_removed` folder beside them — both halves matter, since hiding the row alone
+leaves the file to be re-indexed as a new card on the next rescan. Nothing is
+erased: put the files back and Rescan restores the character as itself, same
+row and same identity, rather than as a duplicate. A card with no picture now
+shows an empty frame instead of the browser's broken-image glyph.
+
+**v0.3.1** — the card folder is now the source of truth for editing as well as
+reading. New character writes a `.json` and `.png` pair into `Character Card`
+instead of a lone PNG in `cards/`, and editing writes back to the file the card
+came from — including a newly chosen picture, which previously reached the
+database and nowhere else and so vanished as soon as anything re-read the
+folder. The version being replaced is copied to `_previous` alongside it; the
+scanner globs one level, so those copies never surface as duplicates. Avatars
+are served with caching off: replacing a picture reuses its filename, so the
+browser kept showing the old one and a saved image looked like a failed save.
+The second name field is gone — `Character Name` is the only name, and it is
+what the model is told; an imported card's nickname is preserved but no longer
+editable.
+
+**v0.3** — durability and portability for chat history. A copy of the database
+is made once a day at launch, before any schema change, and on demand from
+Settings; snapshots go to `data/backups` and none is ever removed. They use
+`VACUUM INTO` rather than a file copy, which is the difference that matters:
+the database runs in WAL mode, so copying `alpaca.db` by hand mid-session can
+silently produce a file missing the most recent messages. The schema now
+carries a `user_version` stamp, so a build that does not understand a database
+refuses it instead of half-reading it and writing something incoherent back.
+
+Chats can be saved to a `.json` file — one conversation from the arrow beside
+it, or every conversation with a character from that character's page. The
+export carries the full message tree, so alternate versions and edited
+branches survive the round trip where a flat transcript would discard them,
+and the character definition travels with it so the file opens on an install
+that has never seen that card. Import recognises a saved chat and rebuilds it
+rather than treating it as a card. An export depends on no database structure
+at all, which makes it the one form of the history that no future change can
+invalidate.
+
 **v0.2** — reply length replaced by two independent dual-grip ranges for
 speech and narration, with a logarithmic scale, an enforced 30-word minimum
 separation and a derived token ceiling; the length line injected at send time
@@ -316,3 +364,4 @@ the block is now passed through whole rather than dropped.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
