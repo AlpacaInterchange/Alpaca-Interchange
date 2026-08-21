@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alpaca Interchange</title>
+<link rel="icon" type="image/png" sizes="256x256" href="/img/mark.png?v=0.1">
+<link rel="icon" type="image/x-icon" href="/img/favicon.ico?v=0.1">
+<link rel="shortcut icon" href="/img/favicon.ico?v=0.1">
+<link rel="apple-touch-icon" href="/img/mark.png?v=0.1">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header id="topbar">
+  <button id="back-btn" class="icon-btn hidden" title="Back">&larr;</button>
+  <img id="top-logo" class="brand-mark" src="/img/mark.png?v=0.1" alt="Alpaca Interchange">
+  <img id="top-avatar" class="hidden" alt="">
+  <h1 id="top-title">Alpaca Interchange</h1>
+  <div id="context-meter" class="meter hidden" title="Prompt tokens in use">
+    <span id="meter-text">0 / 0</span>
+    <div class="meter-bar"><div id="meter-fill"></div></div>
+  </div>
+  <button id="ollama-dot" class="dot" data-state="red"
+          title="Checking the Ollama connection..."></button>
+  <button id="settings-btn" class="icon-btn" title="Settings">&#9881;</button>
+</header>
+
+<div id="banner" class="banner hidden"></div>
+
+<!-- Library -->
+<main id="view-library" class="view">
+  <div class="folder">
+    <div class="folder-tabs">
+      <button id="tab-characters" class="folder-tab active" type="button">Characters</button>
+      <button id="tab-personas" class="folder-tab" type="button">Persona</button>
+    </div>
+
+    <div class="folder-body">
+      <section id="pane-characters">
+        <div class="library-tools">
+          <input id="search" type="search" placeholder="Search characters">
+          <button id="new-btn" class="btn">New character</button>
+          <label class="btn ghost" for="import-file">Import</label>
+          <input id="import-file" type="file" accept=".png,.json,.charx" hidden>
+          <button id="rescan-btn" class="btn ghost">Rescan</button>
+        </div>
+        <div id="grid" class="grid"></div>
+        <p id="library-empty" class="empty hidden">
+          No cards yet. Drop them into the <code>Character Card</code> folder and
+          hit Rescan, or start one with New character.
+        </p>
+      </section>
+
+      <section id="pane-personas" class="hidden">
+        <div class="library-tools">
+          <button id="new-persona-btn" class="btn">New persona</button>
+          <span class="note" style="align-self:center">
+            The active persona supplies your name to every character.
+          </span>
+        </div>
+        <div id="persona-grid" class="grid"></div>
+        <p id="persona-empty" class="empty hidden">
+          No personas yet. Create one to give characters a name to call you.
+          Without one they will simply say &ldquo;user&rdquo;.
+        </p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- Persona editor -->
+<main id="view-persona" class="view hidden">
+  <form id="persona-form" class="detail">
+    <h2 id="persona-title">New persona</h2>
+    <p class="note">
+      Every field is optional. Leave it blank and characters will call you
+      &ldquo;user&rdquo;.
+    </p>
+
+    <label class="field"><span>Picture <i>optional</i></span>
+      <input id="pe-image" type="file" accept="image/*"></label>
+    <img id="pe-preview" class="ed-preview hidden" alt="">
+
+    <label class="field"><span>Name</span>
+      <input id="pe-name" type="text" maxlength="80"
+             placeholder="What characters call you"></label>
+
+    <label class="field"><span>Age</span>
+      <input id="pe-age" type="text" maxlength="40"></label>
+
+    <label class="field"><span>Gender</span>
+      <input id="pe-gender" type="text" maxlength="40"></label>
+
+    <label class="field"><span>Description</span>
+      <textarea id="pe-description" rows="8"
+        placeholder="Anything the character should know about you."></textarea></label>
+
+    <div class="detail-actions">
+      <button id="save-persona-btn" type="submit" class="btn">Save persona</button>
+      <button id="use-persona-btn" type="button" class="btn ghost">Save and use</button>
+      <button id="cancel-persona-btn" type="button" class="btn ghost">Cancel</button>
+    </div>
+  </form>
+</main>
+
+<!-- Character detail: definition plus that character's chats -->
+<main id="view-character" class="view hidden">
+  <div class="detail">
+    <div class="detail-head">
+      <img id="detail-image" class="detail-image" alt="">
+      <div class="detail-meta">
+        <h2 id="detail-title"></h2>
+        <div id="detail-name" class="detail-subname"></div>
+        <div id="detail-chatname" class="note"></div>
+        <div id="detail-persona" class="note"></div>
+        <div id="detail-tags" class="tags"></div>
+        <div class="detail-actions">
+          <button id="start-chat-btn" class="btn">New chat</button>
+          <button id="edit-char-btn" class="btn ghost">Edit</button>
+          <button id="delete-char-btn" class="btn ghost danger">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <h3>Chats</h3>
+    <div id="chat-list"></div>
+    <p id="chat-list-empty" class="note">No chats yet.</p>
+
+    <h3>Definition</h3>
+    <div id="detail-fields"></div>
+  </div>
+</main>
+
+<!-- Character editor -->
+<main id="view-editor" class="view hidden">
+  <form id="editor" class="detail">
+    <h2 id="editor-title">New character</h2>
+
+    <label class="field"><span>Bot Image</span>
+      <input id="ed-image" type="file" accept="image/*"></label>
+    <img id="ed-preview" class="ed-preview hidden" alt="">
+
+    <label class="field"><span>Card Title <i>how it is listed in the library</i></span>
+      <input id="ed-title" type="text" maxlength="160"
+             placeholder="Valentines Rose"></label>
+
+    <label class="field"><span>Character Name <i>required, who they are</i></span>
+      <input id="ed-name" type="text" maxlength="120" required></label>
+
+    <label class="field"><span>Character Bio <i>not sent to the model</i></span>
+      <textarea id="ed-bio" rows="3"
+        placeholder="Shown to you in the library. The model never sees it."></textarea></label>
+
+    <label class="field"><span>Character Tags <i>comma separated, max 10</i></span>
+      <input id="ed-tags" type="text" placeholder="Female, Sci-Fi, Slow Burn"></label>
+
+    <label class="field">
+      <span>Personality <i><b id="tok-personality">0</b> tokens</i></span>
+      <textarea id="ed-personality" rows="12"
+        placeholder="Who they are. This is the main prompt block."></textarea></label>
+    <p class="note">Around 2,500 tokens is a sensible ceiling.</p>
+
+    <label class="field">
+      <span>Scenario <i><b id="tok-scenario">0</b> tokens</i></span>
+      <textarea id="ed-scenario" rows="5"
+        placeholder="Where you are, when, and how you know each other."></textarea></label>
+
+    <div class="field">
+      <span>Opening Messages <i>the first is used unless you pick another</i></span>
+      <div class="folder-tabs greeting-tabs" id="greeting-tabs"></div>
+      <div class="folder-body greeting-body">
+        <textarea id="ed-initial_message" rows="6"
+          placeholder="*She looks up from the desk.* You're late."></textarea>
+      </div>
+    </div>
+
+    <label class="field"><span>Example Dialogs <i>optional</i></span>
+      <textarea id="ed-example_dialogs" rows="6"
+        placeholder="&lt;START&gt;&#10;{{user}}: Where were you?&#10;{{char}}: *shrugs* Around."></textarea></label>
+
+    <div class="detail-actions">
+      <button id="save-char-btn" type="submit" class="btn">Save character</button>
+      <button id="cancel-char-btn" type="button" class="btn ghost">Cancel</button>
+    </div>
+  </form>
+</main>
+
+<!-- Greeting chooser -->
+<main id="view-greeting" class="view hidden">
+  <p class="hint">Choose an opening.</p>
+  <div id="greeting-list"></div>
+</main>
+
+<!-- Chat -->
+<main id="view-chat" class="view hidden">
+  <div id="messages" class="messages"></div>
+  <form id="composer">
+    <textarea id="input" rows="1" placeholder="Write something" autocomplete="off"></textarea>
+    <button id="send" type="submit" class="btn">Send</button>
+  </form>
+</main>
+
+<!-- Settings drawer -->
+<aside id="drawer" class="drawer hidden">
+  <div class="drawer-head">
+    <h2>Settings</h2>
+    <button id="drawer-close" class="icon-btn">&times;</button>
+  </div>
+
+  <label class="field">
+    <span>Model</span>
+    <select id="set-model"></select>
+  </label>
+  <p id="gpu-note" class="note"></p>
+
+  <h3>Sampling</h3>
+  <p class="note">Free to change at any time. Sampling happens after the cache.</p>
+  <label class="field"><span>Temperature <b id="lbl-temperature"></b></span>
+    <input id="set-temperature" type="range" min="0" max="2" step="0.05"></label>
+  <label class="field"><span>Top K <b id="lbl-top_k"></b></span>
+    <input id="set-top_k" type="range" min="0" max="100" step="1"></label>
+  <label class="field"><span>Top P <b id="lbl-top_p"></b></span>
+    <input id="set-top_p" type="range" min="0" max="1" step="0.01"></label>
+  <label class="field"><span>Repeat penalty <b id="lbl-repeat_penalty"></b></span>
+    <input id="set-repeat_penalty" type="range" min="1" max="1.5" step="0.01"></label>
+  <h3>Reply length</h3>
+  <p class="note">
+    Two independent ranges. The character moves within each according to the
+    scene, so a reply can be mostly narration, mostly speech, or balanced.
+  </p>
+
+  <div class="range-field">
+    <span class="range-label">Character speech <b id="lbl-speech">–</b></span>
+    <div class="dual">
+      <div class="dual-track"><div class="dual-fill" id="fill-speech"></div></div>
+      <input id="set-speech_min" type="range" min="0" max="1000" step="1">
+      <input id="set-speech_max" type="range" min="0" max="1000" step="1">
+    </div>
+    <span class="range-hint" id="hint-speech"></span>
+  </div>
+
+  <div class="range-field">
+    <span class="range-label">Narration <b id="lbl-narration">–</b></span>
+    <div class="dual">
+      <div class="dual-track"><div class="dual-fill" id="fill-narration"></div></div>
+      <input id="set-narration_min" type="range" min="0" max="1000" step="1">
+      <input id="set-narration_max" type="range" min="0" max="1000" step="1">
+    </div>
+    <span class="range-hint" id="hint-narration"></span>
+  </div>
+
+  <p class="note">Max tokens: <b id="length-cap"></b></p>
+
+  <h3>Format</h3>
+  <label class="check"><input id="set-normalize_output" type="checkbox">
+    Enforce house style on replies</label>
+  <label class="check"><input id="set-normalize_input" type="checkbox">
+    Enforce house style on my messages</label>
+
+  <h3>Backups</h3>
+  <p class="note">
+    A copy is made once a day at launch, and before any change to the database
+    structure. They live in <code>data\backups</code> and none is ever removed.
+  </p>
+  <button id="backup-now" class="btn ghost" type="button">Back up now</button>
+  <p class="note" id="backup-result"></p>
+
+  <h3>Window</h3>
+  <label class="check"><input id="set-console_visible" type="checkbox">
+    Show the console window</label>
+  <p class="note">
+    Hidden once the server is up, this page has connected and Ollama has
+    answered, so a failure to start always stays on screen. Closing this
+    browser tab shuts the application down.
+  </p>
+
+  <h3>System prompt</h3>
+  <p class="note">Sent first, before the character card and its examples.</p>
+  <textarea id="set-system_prompt" rows="12"></textarea>
+
+
+  <h3 class="warn">Context</h3>
+  <p class="note">
+    Changing this reloads the model and reprocesses the whole prompt.
+    The next message will be slow.
+  </p>
+  <label class="field"><span>Context size <b id="lbl-num_ctx"></b></span>
+    <input id="set-num_ctx" type="range" min="4096" max="131072" step="4096"></label>
+
+  <button id="save-settings" class="btn wide">Save</button>
+</aside>
+
+<!-- Confirmation -->
+<div id="confirm" class="modal hidden">
+  <div class="modal-box">
+    <p id="confirm-text"></p>
+    <div class="detail-actions">
+      <button id="confirm-yes" class="btn danger">Delete</button>
+      <button id="confirm-no" class="btn ghost">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
