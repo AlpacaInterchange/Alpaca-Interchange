@@ -1,0 +1,10 @@
+# Core. The application will not start without these.
+fastapi
+uvicorn
+httpx
+pillow
+python-multipart
+
+# Optional. Duktape, the JavaScript engine card scripts run inside. Without it
+# lorebooks still work and the Scripts tab says it cannot run anything.
+dukpy

@@ -1,0 +1,52 @@
+# Runtime state - none of this belongs in the repository.
+.venv/
+data/
+avatars/
+cards/
+_to_delete/
+
+# Generated from AlpacaInterchange.png on every launch.
+web/img/
+
+# Shortcuts created by install.bat.
+*.lnk
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# The Character Card folder is the user's. Only the bundled help card ships.
+Character Card/*
+!Character Card/Alpaca_Interchange_Help.json
+!Character Card/Alpaca_Interchange_Help.png
+
+# Personas are the user's own, and none ship.
+Persona Card/
+
+# Lorebooks and scripts are the user's own. The folders ship empty so they are
+# there to drop files into; nothing inside them does.
+Lore/*
+!Lore/.gitkeep
+Scripts/*
+!Scripts/.gitkeep
+
+# Written beside a card when one is edited or a persona retired.
+_previous/
+_removed/
+
+# Release archives built from this tree.
+*.zip
+release/
+
+# Local working material that is never published.
+S/
+JanitorAI/
+_backup_*/
+
+# Editors and OS clutter
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

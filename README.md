@@ -1,9 +1,10 @@
 # Alpaca-Interchange
-Alpaca Interchange is a minimal, local, free chat application for Windows OS that provides a character card structure for interactive local chat purposes. Ollama and appropriate text models are required to be installed. (ollama, llm, character-cards, local-ai, self-hosted)
+Alpaca Interchange is a minimal, local, free chat application for Windows OS that provides a character card structure for interactive local chat purposes. It works with Ollama, xOllama, llama.cpp, LM Studio and other local LLM servers, which it finds automatically; one of them and a suitable text model need to be installed. (ollama, llama-cpp, llm, character-cards, local-ai, self-hosted)
 # Alpaca Interchange
 
-A local character-chat application for [Ollama](https://ollama.com). Clean
-card-gallery interface, standard character card support, and everything —
+A local character-chat application for the LLM server already on your
+machine — [Ollama](https://ollama.com), xOllama, llama.cpp, LM Studio and the
+other popular ones, found automatically. Clean card-gallery interface, standard character card support, and everything —
 interface, cards, conversations — running on your own machine.
 
 Binds to `127.0.0.1` only. No accounts, no telemetry, no outbound network
@@ -14,8 +15,52 @@ calls.
 ## Requirements
 
 - **Python 3.10 or newer**
-- **Ollama**, running at `127.0.0.1:11434`
-- At least one model pulled, e.g. `ollama pull qwen3:8b`
+- **A local LLM server** with at least one model — for example Ollama with
+  `ollama pull qwen3:8b`, or llama.cpp's `llama-server -m model.gguf`
+
+## Model servers
+
+Nothing to configure: on launch, and whenever Settings is opened, Alpaca
+Interchange asks every well-known local port at once and lists whatever
+answers. A scan takes about a second.
+
+| Server | Port | Protocol |
+|---|---|---|
+| Ollama | 11434 | Ollama |
+| xOllama | 22434 | Ollama |
+| llama.cpp (`llama-server`) | 8080 | OpenAI-compatible |
+| LM Studio | 1234 | OpenAI-compatible |
+| KoboldCpp | 5001 | OpenAI-compatible |
+| text-generation-webui | 5000 | OpenAI-compatible |
+| vLLM | 8000 | OpenAI-compatible |
+| Jan | 1337 | OpenAI-compatible |
+| GPT4All | 4891 | OpenAI-compatible |
+
+Anything else that speaks the OpenAI API (LocalAI, TabbyAPI, a server on an
+unusual port) works too: type its address into **Other server address** in
+Settings, or list it under `llm_servers` in `config.json`.
+
+**Server** in Settings is *Auto-detect* by default: it uses whichever running
+server has the selected model, and otherwise the first one found, Ollama-style
+servers first. Choosing a server pins it — a pinned server that is down shows
+red rather than being quietly swapped for another. **Rescan** looks again after
+you start or stop one.
+
+What differs between the two protocols:
+
+- **Context size.** Ollama and xOllama take the Context size slider on every
+  request. llama.cpp, LM Studio and the other OpenAI-style servers fix it when
+  they load the model (llama.cpp's `-c`). Where the server reports its window,
+  prompts are built to fit whichever of the two is smaller, and Settings says
+  so under the slider.
+- **Sampling.** Temperature, Top P and max tokens are standard. Top K and the
+  repeat penalty are sent as the extra fields local servers accept; a strict
+  server that refuses them is sent a plain request instead.
+- **Thinking.** Switched off on both: `think=false` for Ollama, and
+  `enable_thinking: false` in the chat template arguments for llama.cpp and
+  vLLM.
+- **GPU note.** Ollama-style servers report how much of the model is on the
+  GPU. OpenAI-style servers do not, so Settings shows the loaded model only.
 
 A GPU is not required, but replies are far faster with one.
 
@@ -28,9 +73,14 @@ install.bat
 ```
 
 That builds a virtual environment, installs dependencies, creates the
-`Character Card` folder, generates the icon, and puts an **Alpaca Interchange**
-shortcut in the folder and on your Desktop. It verifies every step and refuses
-to report success if anything failed.
+`Character Card`, `Persona Card`, `Lore` and `Scripts` folders, generates the
+icon, and puts an **Alpaca Interchange** shortcut in the folder and on your
+Desktop. It verifies every step and refuses to report success if anything
+failed.
+
+The script engine (`dukpy`) is installed separately and its failure is not
+fatal. Without it, lorebooks still work and the Scripts tab says plainly that
+it cannot run anything.
 
 Launch from the shortcut. The interface opens at `http://127.0.0.1:8787`.
 
@@ -60,6 +110,10 @@ python -m venv .venv
   speech, or balanced as the scene demands
 - **Persona cards** — your side of the conversation, on a Persona tab beside
   Characters. Name, Age, Gender, Description; the name replaces `{{user}}`
+- **Lorebooks** — JanitorAI-format keyword lore on its own tab, from its own
+  watched folder, attachable to as many characters as you like
+- **Card scripts** — JanitorAI-format JavaScript that runs before every reply,
+  in a real sandbox, with a test runner and a portability check
 - **Per-character chat history** — with start date, message count, size, and
   delete-with-confirmation
 - **Branching conversations** — arrows step through versions and roll a new
@@ -78,8 +132,9 @@ python -m venv .venv
 
 ## Personas
 
-The main window has two folder tabs: **Characters** and **Persona**. A persona
-is optional — without one, characters call you "user" and nothing breaks.
+The main window has four folder tabs: **Characters**, **Persona**, **Lore**
+and **Scripts**. A persona is optional — without one, characters call you
+"user" and nothing breaks.
 
 Persona cards look like character cards with a blue edge, and carry four
 fields: Name, Age, Gender, Description. Only what you fill in reaches the
@@ -103,8 +158,8 @@ Drop them into the `Character Card` folder beside the application and press
 
 ```
 Character Card/
-  Valentines_Rose.json      <- definition
-  Valentines_Rose.png       <- picture
+  Example_Card.json         <- definition
+  Example_Card.png          <- picture
   Some_Other_Card.png       <- or a single PNG with the definition embedded
 ```
 
@@ -126,6 +181,101 @@ pair it with a `.png` in the watched folder instead.
 Relative paths resolve against the application root; absolute paths work too,
 and you can list as many as you like.
 
+## Lore and Scripts
+
+Two more folder tabs, beside Characters and Persona, each backed by its own
+watched folder. Both formats are JanitorAI's, so anything written for a bot
+there works here and anything written here can go back.
+
+Neither belongs to one character. A book or a script is a thing in your
+library that says which characters it applies to — one book can serve a whole
+cast, and one character can carry several of each.
+
+```
+Lore/
+  Example_Lore.json         <- a JanitorAI or SillyTavern lorebook export
+Scripts/
+  Example_Script.js         <- plain JavaScript
+```
+
+Drop files in, press **Rescan**, then open one and tick the characters it
+applies to. Nothing happens until you do — a book attached to nobody says so
+on its card.
+
+### Lorebooks
+
+An entry fires when one of its keys turns up in the recent conversation, and
+its text joins the prompt for that turn only. Every field a JanitorAI export
+carries is honoured: primary and secondary keys with the four-way selective
+logic, excluded keys, `constant`, `probability`, `position`, `insertion_order`,
+`scan_depth`, token budgets, recursion, and entry stitching.
+
+Three file layouts are read without being asked which you have: entries as a
+string-keyed object (JanitorAI, SillyTavern World Info), entries as a list
+(Character Card V3 `character_book`), or a bare list of entries.
+
+**Whole-word matching is on by default.** Without it a key like `no` also
+fires on "know" and "nothing", which in practice means half a book triggers on
+every message. Turn it off per book if you actually want partial matches.
+
+### Scripts
+
+A script runs once before every reply and is handed the JanitorAI toolbox:
+
+```js
+context.character.name            // read only
+context.character.chat_name       // read only
+context.character.example_dialogs // read only
+context.character.personality     // append to this
+context.character.scenario        // append to this
+
+context.chat.message_count
+context.chat.last_message
+context.chat.first_message_date
+context.chat.last_bot_message_date
+```
+
+Two additions beyond that contract, both flagged in the interface so the
+difference is never a surprise: `context.chat.history`, an array of recent
+`{role, content}` turns, and `context.user`, the active persona. JanitorAI
+supplies neither — a script that reads them there sees `undefined` and, if it
+was written defensively with `|| []`, quietly does nothing.
+
+The engine is Duktape, which is ES5 like JanitorAI's sandbox but more
+forgiving — arrow functions and template strings run here and fail silently
+there. The editor lists anything in a script that would not survive the trip
+back.
+
+Scripts run in a separate process that can be killed, so a runaway loop is
+stopped after three seconds and costs you a warning rather than the
+application. `require`, `Duktape` and the other host bridges are removed
+before your code is compiled; there is no filesystem or network access.
+`console.log` works and its output appears in the test panel.
+
+**Test run** takes a message count and a last message, runs the script against
+that made-up turn, and shows what it appended, what it logged, and how long it
+took — so you find out whether a script works without spending a reply on it.
+
+Scripts run only when a reply is generated. Opening a chat or reading the
+context meter never executes one.
+
+### Where it lands in the prompt
+
+JanitorAI puts every entry at its declared position, before or after the
+character definition. Here that position is inside the part of the prompt
+Ollama keeps cached between turns, and anything that changes in there costs a
+full reprocess of the whole prompt on that turn.
+
+So the placement is split. Entries marked `constant` are identical every turn,
+cost the cache nothing, and sit exactly where they say. Keyword-triggered
+entries and script output go after your newest message instead — free, and the
+strongest position in the prompt anyway.
+
+**Place lore inside the character block** in Settings turns that off and puts
+everything at its declared position, matching JanitorAI exactly. Turn it on if
+a book genuinely depends on being read before the character definition; the
+cost is a slow turn whenever the active set changes.
+
 ## Configuration
 
 `config.json`:
@@ -133,13 +283,15 @@ and you can list as many as you like.
 | Key | Purpose |
 |---|---|
 | `port` | Interface port. Default `8787`. |
-| `ollama_url` | Where Ollama is listening. |
+| `ollama_url` | An extra address for server detection to try first. Kept from earlier versions; servers are found automatically. |
+| `llm_servers` | More addresses to try, e.g. `["http://127.0.0.1:9090"]`. |
 | `card_folders` | Folders scanned for cards. |
 | `persona_folder` | Where personas are stored. Authoritative on rescan. |
-| `persona_folder` | Where personas are stored. Authoritative on rescan. |
+| `lore_folder` | Folder scanned for lorebooks. Default `Lore`. |
+| `script_folder` | Folder scanned for card scripts. Default `Scripts`. |
 | `icon_crop` | Region of the logo used for the icon: `[left, top, size]` as fractions. |
 
-Everything else — model, context size, sampling, system prompt, format
+Everything else — server, model, context size, sampling, system prompt, format
 switches — lives in the Settings drawer and persists between sessions.
 
 ## Branding
@@ -155,16 +307,25 @@ creates a shortcut — the shortcut is what wears it.
 app/                  backend
   cards.py            card parsing, writing, library indexing
   prompt.py           prompt assembly, budgeting, trimming
+  inject.py           where lore and script output land in the prompt
+  lore.py             lorebook parsing and the activation pass
+  scripts.py          the Scripts folder and the context object
+  jsbox.py            script sandbox supervisor - starts and kills the child
+  jsworker.py         the child process that runs the JavaScript
   format.py           prose style normaliser
-  ollama.py           streaming client
+  llm.py              finds local LLM servers and routes requests to one
+  ollama.py           client for Ollama's API (Ollama, xOllama)
+  openai_compat.py    client for OpenAI-style servers (llama.cpp, LM Studio...)
   branding.py         icon generation
   main.py             routes
 web/                  frontend, no build step - edit and refresh
 Character Card/       your cards
 Persona Card/         your personas
+Lore/                 your lorebooks
+Scripts/              your card scripts
 cards/                cards added via Import
 avatars/              cached thumbnails
-data/alpaca.db        chats, settings, library index
+data/alpaca.db        chats, settings, library index, attachments
 ```
 
 ## Notes on behaviour
@@ -186,6 +347,19 @@ slow turn roughly every fifty exchanges instead of a slow turn every time.
 **Regenerating is nearly free.** It re-sends an identical prompt, so the cache
 is fully warm and the reply starts immediately.
 
+**A broken script never costs you a reply.** If it throws, hangs, or was never
+runnable, the reason is reported and the character answers without it.
+
+**Deleting a lorebook or a script does not erase it.** The file moves into a
+`_removed` folder beside it, which the scanner ignores. Drag it back out and
+Rescan to bring it back. Editing one keeps the version it replaced in
+`_previous`, exactly as the card editor does.
+
+**Lore probability rolls are stable within a turn.** An entry set to 40% is
+decided once for a given turn rather than re-rolled on every read, so the
+context meter always agrees with the prompt that gets sent and reopening a
+chat cannot silently change what the character knows.
+
 ## Troubleshooting
 
 **"Python was not found"** — Windows ships a placeholder `python.exe` that only
@@ -203,8 +377,30 @@ free one and tells you. A browser tab showing an old interface, missing cards,
 or the wrong icon is the same problem from the other end — that tab is
 connected to the older copy.
 
-**A banner says no model is selected** — Ollama is probably not running. Start
-it, pull a model with `ollama pull`, then reopen Settings.
+**A banner says no model is selected** — no LLM server is running, or none
+has a model. Start one (Ollama, xOllama, llama.cpp, LM Studio...), then reopen
+Settings and press Rescan.
+
+**The dot is amber and says the model is not available** — the server that
+answered does not have the model last selected (it was chosen on a different
+server). Pick one of its models in Settings, or start the server that has it.
+
+**llama.cpp replies are cut short or forget the start of the chat** — its
+context window was set when it started. Restart `llama-server` with a larger
+`-c`, then press Rescan; prompts are built to the window it reports.
+
+**The Scripts tab says no JavaScript engine is installed** — `dukpy` did not
+install. Add it and relaunch:
+
+```
+.venv\Scripts\python.exe -m pip install dukpy
+```
+
+**A lorebook is attached but nothing fires** — hover the context meter during
+a chat; it lists the entries firing on the current turn. If it is empty, the
+usual causes are an entry with no keys, a `scan_depth` shorter than the number
+of messages since the keyword was last said, or a key that only appears inside
+a longer word while whole-word matching is on.
 
 **Replies are slow** — check the line under the model dropdown in Settings.
 Anything below `100% on GPU` means part of the model spilled into system
@@ -238,6 +434,40 @@ exact wording is displayed under the bars. *When* to be long or brief is
 ordinary text in the system prompt and can be rewritten freely.
 
 ## Version history
+
+**v0.5.0** — Any local LLM server, found automatically. Ollama, xOllama,
+llama.cpp, LM Studio, KoboldCpp, text-generation-webui, vLLM, Jan and GPT4All
+are detected on their usual ports in a single sub-second scan, identified by
+what they answer, and listed in a new Server picker in Settings with a Rescan
+button and a field for one more address. Auto-detect follows the selected
+model to the server that has it; a pinned server stays pinned. Two protocol
+clients sit behind one interface: Ollama's API, and the OpenAI-compatible API
+with sampler extras, thinking switched off, token counts for calibration, and
+schema-constrained JSON. For servers that fix their context window at load,
+prompts are built to the window they report. Embedding-only and decision-only
+models are left out of the model list. The status dot names the server, and
+goes amber when the selected model is not on it.
+
+**v0.4.0** — Lore and Scripts, in JanitorAI's formats, on two new folder tabs
+with two new watched folders. A lorebook or a script is a library item in its
+own right rather than a property of one card, and says which characters it
+applies to; one book can serve a cast and one character can carry several of
+each. The lorebook engine honours every field an export carries — secondary
+keys with the four-way selective logic, excluded keys, `constant`,
+`probability`, `position`, `insertion_order`, `scan_depth`, token budgets,
+recursion and stitching — and reads all three layouts these files come in.
+Scripts run in Duktape inside a separate process that can be killed, so a
+runaway loop is stopped after three seconds instead of taking the application
+with it; the host bridges are stripped before any card code is compiled. The
+script editor has a test runner and flags anything that would not survive the
+trip back to JanitorAI's ES5 sandbox. Placement is split so the prompt cache
+survives: always-on entries sit in the cached prefix at their declared
+position, triggered entries and script output go after your newest message,
+and a setting restores JanitorAI's exact placement for anyone who needs it.
+
+**v0.3.4** — a chat row on a character's page is now labelled with the persona
+used in that conversation rather than the character's name, which was already
+the heading directly above it and so distinguished nothing.
 
 **v0.3.3** — opening messages are editable on tabs in the character editor:
 First, then Alt 1, Alt 2 and so on, with + to add and x to delete after
@@ -364,4 +594,3 @@ the block is now passed through whole rather than dropped.
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
