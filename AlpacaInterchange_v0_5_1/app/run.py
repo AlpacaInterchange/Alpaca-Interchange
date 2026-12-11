@@ -38,7 +38,16 @@ def port_is_free(host: str, port: int) -> bool:
 def identify_occupant(host: str, port: int) -> str:
     """Work out what is holding the port: this application, or something else."""
     try:
-        response = httpx.get(f"http://{host}:{port}/api/health", timeout=2.0)
+        response = httpx.get(f"http://{host}:{port}/api/ping", timeout=2.0)
+        if (response.status_code == 200
+                and response.json().get("app") == branding.APP_NAME):
+            return "self"
+    except Exception:
+        pass
+    # Versions before 0.5.1 have no /api/ping. Their /api/health also asks the
+    # model server, so it is given longer to answer.
+    try:
+        response = httpx.get(f"http://{host}:{port}/api/health", timeout=8.0)
         if response.status_code == 200 and "settings" in response.json():
             return "self"
     except Exception:
@@ -54,15 +63,25 @@ def find_free_port(host: str, start: int) -> int | None:
 
 
 def open_when_ready(url: str, timeout: float = 30.0) -> None:
-    """Open the browser only after the server answers, never before."""
+    """Open the browser only after the server answers, never before.
+
+    Waits on /api/ping, which answers as soon as the application is up. It
+    used to wait on /api/health, which also looks for the model servers; once
+    that took longer than the one second allowed here, the browser never
+    opened, and the console - which hides when a browser connects - stayed.
+    """
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            httpx.get(f"{url}/api/health", timeout=1.0)
-            webbrowser.open(url)
-            return
+            response = httpx.get(f"{url}/api/ping", timeout=2.0)
+            if response.status_code == 200:
+                webbrowser.open(url)
+                return
         except Exception:
-            time.sleep(0.3)
+            pass
+        time.sleep(0.3)
+    print(f"  The server did not answer within {timeout:.0f} seconds.")
+    print(f"  Open {url} in your browser yourself.")
 
 
 def main() -> int:

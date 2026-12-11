@@ -295,20 +295,40 @@ async def list_models(url: str | None = None) -> list[dict]:
     return await _protocol(server).list_models(server.url)
 
 
+async def _still_up(server: Server) -> bool:
+    """One quick request to the server in use: is it still answering?"""
+    async with httpx.AsyncClient(timeout=PROBE_TIMEOUT) as client:
+        return await _get_json(client, f"{server.url}/v1/models") is not None
+
+
 async def health() -> dict:
-    server = await active(force=True)
-    if server is None:
-        return {"ok": False, "loaded": [], "server": None,
-                "error": "No local LLM server found."
-                if choice() == AUTO else f"{choice()} is not answering."}
+    # The last scan (at most CACHE_SECONDS old) and one request to the server
+    # it chose. A full scan probes every known port, and on Windows each
+    # closed one costs a timeout, so rescanning on every health check made
+    # each one take seconds - long enough for the launcher to give up waiting
+    # and never open the browser. A rescan happens only when the cache has
+    # expired or the server in use has stopped answering.
+    server = await active()
     loaded: list[dict] = []
-    if server.kind == "ollama":
+    for attempt in (1, 2):
+        if server is None:
+            return {"ok": False, "loaded": [], "server": None,
+                    "error": "No local LLM server found."
+                    if choice() == AUTO else f"{choice()} is not answering."}
         try:
-            loaded = await ollama.running(server.url)
+            if server.kind == "ollama":
+                # Asking what is loaded doubles as the is-it-up check.
+                loaded = await ollama.running(server.url)
+            elif not await _still_up(server):
+                raise ConnectionError(f"{server.public()['label']} stopped answering.")
+            break
         except Exception as exc:
-            return {"ok": False, "loaded": [], "server": server.public(),
-                    "error": str(exc)}
-    elif server.name == "llama.cpp" and server.models:
+            if attempt == 2:
+                return {"ok": False, "loaded": [], "server": server.public(),
+                        "error": str(exc)}
+            # Gone since the last scan: look again, once.
+            server = await active(force=True)
+    if server.name == "llama.cpp" and server.models:
         # llama-server serves the model it was started with. How much of it
         # is on the GPU is not something it reports.
         loaded = [{"name": server.models[0], "gpu_percent": None}]

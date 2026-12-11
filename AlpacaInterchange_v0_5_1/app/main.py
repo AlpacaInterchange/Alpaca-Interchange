@@ -306,6 +306,17 @@ async def set_console(request: Request):
 # ------------------------------------------------------------- system
 
 
+@app.get("/api/ping")
+async def ping():
+    """Is this application up? Touches nothing else, so it answers at once.
+
+    The launcher waits on this before opening the browser. It must not wait
+    on the model servers: finding them can take seconds, and a missing one is
+    for the page to report, not a reason to keep the browser closed.
+    """
+    return {"app": branding.APP_NAME, "version": branding.VERSION}
+
+
 @app.get("/api/health")
 async def health():
     status = await llm.health()

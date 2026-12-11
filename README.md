@@ -435,6 +435,13 @@ ordinary text in the system prompt and can be rewritten freely.
 
 ## Version history
 
+**v0.5.1** — The browser opens and the console hides again on launch. In
+v0.5.0 every health check rescanned all the known server ports, which took
+longer than the launcher waited, so the browser never opened and the console
+never hid. Health checks now use the last scan and one request to the server
+in use, and the launcher waits on a new /api/ping that answers as soon as the
+application is up.
+
 **v0.5.0** — Any local LLM server, found automatically. Ollama, xOllama,
 llama.cpp, LM Studio, KoboldCpp, text-generation-webui, vLLM, Jan and GPT4All
 are detected on their usual ports in a single sub-second scan, identified by
