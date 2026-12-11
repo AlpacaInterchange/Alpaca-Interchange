@@ -23,7 +23,7 @@ import re
 import uuid as uuidlib
 from pathlib import Path
 
-from . import config, db, jsbox
+from . import config, db, jsbox, relocate
 
 # How many turns of the conversation the script can see. Enough for a script
 # that reacts to the last few exchanges; short enough that handing it over
@@ -243,6 +243,14 @@ def _upsert(conn, path: Path, source: str) -> int:
     row = conn.execute(
         "SELECT id FROM scripts WHERE uuid = ?", (identity,)
     ).fetchone()
+    if row is None:
+        # Indexed before from a folder that has since moved: the same script,
+        # which keeps its links, under the identity of where it lies now.
+        moved = relocate.relink(conn, "scripts", path)
+        if moved is not None:
+            conn.execute("UPDATE scripts SET uuid = ? WHERE id = ?",
+                         (identity, moved))
+            row = {"id": moved}
 
     if row:
         conn.execute(
@@ -266,6 +274,9 @@ def scan() -> int:
     seen = 0
     conn = db.connect()
     try:
+        # Scripts indexed twice by earlier versions after the folder was
+        # moved are merged back into one (see relocate.py).
+        relocate.repair(conn, "scripts")
         for path in sorted(root.glob("*.js")):
             try:
                 source = path.read_text(encoding="utf-8")
@@ -275,6 +286,8 @@ def scan() -> int:
                 continue
             _upsert(conn, path, source)
             seen += 1
+        # Again after the scan, for old entries the scan left over.
+        relocate.repair(conn, "scripts")
         conn.commit()
     finally:
         conn.close()

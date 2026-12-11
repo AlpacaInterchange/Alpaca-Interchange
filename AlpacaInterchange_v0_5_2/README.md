@@ -308,6 +308,7 @@ app/                  backend
   inject.py           where lore and script output land in the prompt
   lore.py             lorebook parsing and the activation pass
   scripts.py          the Scripts folder and the context object
+  relocate.py         keeps the library attached to its files if the folder moves
   jsbox.py            script sandbox supervisor - starts and kills the child
   jsworker.py         the child process that runs the JavaScript
   format.py           prose style normaliser
@@ -432,6 +433,18 @@ exact wording is displayed under the bars. *When* to be long or brief is
 ordinary text in the system prompt and can be rewritten freely.
 
 ## Version history
+
+**v0.5.2** — No more doubled cards after moving or copying the app folder.
+Cards, lorebooks and scripts are remembered by the full path of their file, so
+an install that had been moved or copied somewhere else indexed every file a
+second time on its next launch: each card appeared twice, the old entry holding
+the chats. A file the index does not know is now first matched by name against
+entries whose file has gone from this install, and that entry is re-attached.
+Duplicates made by earlier versions are merged back on launch: the oldest entry
+keeps its id and takes the file, chats and lorebook and script links move to
+it, and the rest are retired (kept in the database, not deleted; no file is
+touched). Personas are re-read before any missing persona file is written, so a
+moved install no longer gives each persona a second file.
 
 **v0.5.1** — The browser opens and the console hides again on launch. In
 v0.5.0 every health check rescanned all the known server ports, which took

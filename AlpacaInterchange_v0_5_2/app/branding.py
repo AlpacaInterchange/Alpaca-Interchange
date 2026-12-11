@@ -14,7 +14,7 @@ APP_NAME = "Alpaca Interchange"
 # Stamped into the launcher banner and the release archive name, so a bug
 # report can say which build it came from. Kept here rather than in a separate
 # file because this module is already imported everywhere the name is needed.
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 
 ROOT = Path(__file__).resolve().parent.parent
 IMG_DIR = ROOT / "web" / "img"

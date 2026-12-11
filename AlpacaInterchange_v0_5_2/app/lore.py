@@ -22,7 +22,7 @@ import re
 import uuid as uuidlib
 from pathlib import Path
 
-from . import config, db
+from . import config, db, relocate
 
 # Messages scanned for trigger words when a book does not say. JanitorAI books
 # usually carry their own scan_depth; this only covers the ones that do not.
@@ -576,6 +576,14 @@ def _upsert(conn, path: Path, book: dict, raw_text: str) -> int:
     row = conn.execute(
         "SELECT id FROM lorebooks WHERE uuid = ?", (identity,)
     ).fetchone()
+    if row is None:
+        # Indexed before from a folder that has since moved: the same book,
+        # which keeps its links, under the identity of where it lies now.
+        moved = relocate.relink(conn, "lorebooks", path)
+        if moved is not None:
+            conn.execute("UPDATE lorebooks SET uuid = ? WHERE id = ?",
+                         (identity, moved))
+            row = {"id": moved}
 
     values = (
         str(path.resolve()), digest, title, book.get("name", ""),
@@ -612,6 +620,9 @@ def scan() -> int:
     seen = 0
     conn = db.connect()
     try:
+        # Books indexed twice by earlier versions after the folder was moved
+        # are merged back into one (see relocate.py).
+        relocate.repair(conn, "lorebooks")
         for path in sorted(root.glob("*.json")):
             try:
                 text = path.read_text(encoding="utf-8")
@@ -623,6 +634,8 @@ def scan() -> int:
                 continue
             _upsert(conn, path, parse(raw), text)
             seen += 1
+        # Again after the scan, for old entries the scan left over.
+        relocate.repair(conn, "lorebooks")
         conn.commit()
     finally:
         conn.close()

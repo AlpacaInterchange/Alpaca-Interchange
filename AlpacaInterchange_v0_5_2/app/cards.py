@@ -19,7 +19,7 @@ from pathlib import Path
 
 from PIL import Image, PngImagePlugin
 
-from . import db
+from . import db, relocate
 
 V2_CHUNK = "chara"
 V3_CHUNK = "ccv3"
@@ -553,6 +553,17 @@ def _refresh_avatar(path: Path, image: Path) -> bool:
     return True
 
 
+def _relink(path: Path, fields: dict) -> bool:
+    """Re-attach an indexed card whose file now lives at `path` (see relocate)."""
+    conn = db.connect()
+    try:
+        found = relocate.relink(conn, "characters", path, fields.get("name") or "")
+        conn.commit()
+    finally:
+        conn.close()
+    return found is not None
+
+
 def scan_folder(folder: Path, known: set[str]) -> int:
     """Index every card in one folder, in place.
 
@@ -578,9 +589,17 @@ def scan_folder(folder: Path, known: set[str]) -> int:
             raw = json.loads(path.read_text(encoding="utf-8"))
             fields = normalise(raw)
             image = _sibling_image(path)
-            avatar = ""
             if image:
                 paired_images.add(image.resolve())
+            # A card already indexed from a folder that has since moved is
+            # the same card, with its chats, not a new one.
+            if _relink(path, fields):
+                if image:
+                    _refresh_avatar(path, image)
+                known.add(str(path.resolve()))
+                continue
+            avatar = ""
+            if image:
                 avatar = _save_avatar(image.read_bytes(), path.stem)
             _index(path, fields, raw, "sidecar", avatar)
             known.add(str(path.resolve()))
@@ -603,6 +622,10 @@ def scan_folder(folder: Path, known: set[str]) -> int:
             if not raw:
                 continue
             fields = normalise(raw)
+            if _relink(path, fields):
+                _refresh_avatar(path, path)
+                known.add(str(resolved))
+                continue
             avatar = _save_avatar(data, path.stem)
             _index(path, fields, raw, spec or "v2", avatar)
             known.add(str(resolved))
@@ -622,6 +645,11 @@ def rescan() -> int:
 
     conn = db.connect()
     try:
+        # Cards indexed twice by earlier versions after the folder was moved
+        # are merged back into one, keeping the chats (see relocate.py).
+        if relocate.repair(conn, "characters"):
+            conn.commit()
+
         # A deleted card whose files have been put back should return as the
         # card it was, with its chats, rather than as a stranger. Its row still
         # owns that path, so without this the scanner sees a path it knows,
@@ -645,8 +673,18 @@ def rescan() -> int:
     finally:
         conn.close()
 
-    return revived + sum(scan_folder(folder, known)
-                         for folder in config.card_folders())
+    added = revived + sum(scan_folder(folder, known)
+                          for folder in config.card_folders())
+
+    # Once more after the scan: where several old entries matched one file,
+    # the scan re-attached one of them and the rest merge into it now.
+    conn = db.connect()
+    try:
+        if relocate.repair(conn, "characters"):
+            conn.commit()
+    finally:
+        conn.close()
+    return added
 
 
 # ---------------------------------------------------------------- macros

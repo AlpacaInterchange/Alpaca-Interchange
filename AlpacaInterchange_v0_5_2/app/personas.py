@@ -228,6 +228,15 @@ def export_missing() -> int:
 
 
 def sync() -> dict:
-    """Export anything file-less, then let the folder win."""
+    """Read the folder, export anything still file-less, then read it again.
+
+    The first read comes before the export so that personas whose files are
+    still there - just under a new path because the app folder was moved -
+    are found by their id and given their new path. Exporting first would
+    have seen those paths as gone and written every persona a second file.
+    """
+    indexed = scan()
     exported = export_missing()
-    return {"exported": exported, "indexed": scan()}
+    if exported:
+        indexed = scan()
+    return {"exported": exported, "indexed": indexed}
